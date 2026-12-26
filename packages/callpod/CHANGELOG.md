@@ -1,5 +1,11 @@
 # callpod
 
+## 0.1.1
+
+### Patch Changes
+
+- [`634bf3b`](https://github.com/unbyte/callpod/commit/634bf3b1819add0d4e399311249005e9cc79ea76) - Preserve the original guest error when host calls are still pending, including when `Promise.all` rejects. `HOST_CALL_LIFECYCLE` now applies only when guest code completes successfully with outstanding host calls.
+
 ## 0.1.0
 
 ### Minor Changes
