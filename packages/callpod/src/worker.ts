@@ -124,10 +124,10 @@ export default async function execute({
       }
       checkExecution()
       const result = await vm.resolvePromise(promise)
+      if ('error' in result) throw guestException(vm, setup, result.error, filename)
       if (pending.size > 0) {
         throw new SandboxError('HOST_CALL_LIFECYCLE', 'Guest finished with outstanding host calls')
       }
-      if ('error' in result) throw guestException(vm, setup, result.error, filename)
       return result.value
     }
 

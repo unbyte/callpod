@@ -183,25 +183,46 @@ it('terminates a guest that cannot settle a promise', async () => {
   ).rejects.toMatchObject({ code: 'TIMEOUT' })
 })
 
-it('discards detached host work when the entry returns or throws', async () => {
-  const sandbox = sandboxForTest()
-  for (const finish of ['return 7', 'throw new Error("finished")']) {
-    const stopped = Promise.withResolvers<void>()
+it.each([
+  {
+    body: 'h.hold(); await h.ready(); return 7',
+    expected: { code: 'HOST_CALL_LIFECYCLE' },
+  },
+  {
+    body: 'h.hold(); await h.ready(); throw new Error("finished")',
+    expected: {
+      code: 'EXECUTION',
+      message: 'finished',
+      stack: expect.stringContaining('guest.ts:'),
+    },
+  },
+  {
+    body: 'await Promise.all([h.hold(), h.fail()])',
+    expected: { code: 'EXECUTION', message: 'host failed' },
+  },
+])(
+  'reports $expected.code and aborts outstanding host work for $body',
+  async ({ body, expected }) => {
+    const sandbox = sandboxForTest()
+    let held: AbortSignal | undefined
     await expect(
       sandbox.run({
-        source: `export default async (_, h) => { h.hold(); await h.ready(); ${finish} }`,
+        source: `export default async (_, h) => { ${body} }`,
         host: {
           hold: ({ signal }: HostContext) => {
-            signal.addEventListener('abort', () => stopped.resolve())
+            held = signal
             return new Promise(() => {})
           },
           ready: () => true,
+          fail: () => {
+            throw new Error('host failed')
+          },
         },
       }),
-    ).rejects.toMatchObject({ code: 'HOST_CALL_LIFECYCLE' })
-    await stopped.promise
-  }
-})
+    ).rejects.toMatchObject(expected)
+    expect(held?.aborted).toBe(true)
+  },
+)
 
 it('bounds concurrent and total host requests independently', async () => {
   const sandbox = sandboxForTest({ maxHostCalls: 3, maxPendingHostCalls: 2 })
